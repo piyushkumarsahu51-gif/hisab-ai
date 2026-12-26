@@ -48,10 +48,66 @@ final class RuleParser {
             + " mujhe entry entries " + PARTY);
     private static final Set<String> TOTAL_OTHER = words("r aur ka ki ke ko se total hai h hui hua " + PARTY);
 
+    /** A word that is not a negation or a word that says who did what. */
+    private static final String WORD = "(?!(?:nahi|nahin|na|mat|wapas|vapas|se|ko|ne)\\b)[a-z]+";
+    /** "[party se] [biscuit ke] 2000 packets aaye hai ek packet 5 rs ka hai" */
+    private static final Pattern QUANTITY_RATE = Pattern.compile(DAY
+            + "(?:" + PARTY + " (?<rel>se|ko) )?"
+            + "(?:(?:" + WORD + " ){1,2}(?:ka|ke|ki|k) )?"
+            + "(?<q>\\d+(?:\\.\\d+)?) (?<unit>" + WORD + ")(?: " + WORD + ")?" + MODE
+            + " (?<verb>aaya|aaye|aae|aya|aye|kharida|kharide|liya|liye|diya|diye|becha|beche|bheja|bheje|bika|bike)"
+            + "(?: (?:hai|h|hain|tha|the))?"
+            + "(?: aur)? (?:ek|1|har) (?<unit2>" + WORD + ")(?: " + WORD + ")?(?: (?:ka|ki|ke))?"
+            + " (?<r>\\d+(?:\\.\\d+)?)" + RS + "(?: (?:ka|ki|ke))?(?: (?:hota|padta))?(?: (?:hai|h|tha))?");
+
+    /** An amount worked out from quantity and rate, with the sum to show the user. */
+    record Calculated(Parsed parsed, String calculation) {
+    }
+
+    private record Prepared(String text, String party) {
+    }
+
     private RuleParser() {
     }
 
+    static Optional<Calculated> calculated(String sentence, List<String> partyNames) {
+        Prepared prepared = prepare(sentence, partyNames);
+        Matcher m = QUANTITY_RATE.matcher(prepared.text());
+        if (!m.matches()) {
+            return Optional.empty();
+        }
+        String unit = m.group("unit");
+        String unit2 = m.group("unit2");
+        // "packets" and "packet" agree; "dozen" and "piece" do not, so the model decides
+        if (NUMBER_WORDS.contains(unit) || !(unit.startsWith(unit2) || unit2.startsWith(unit))) {
+            return Optional.empty();
+        }
+        boolean sold = m.group("verb").matches("di.*|bech.*|bhej.*|bik.*");
+        String relation = m.group("rel");
+        if (relation != null && !relation.equals(sold ? "ko" : "se")) {
+            return Optional.empty();
+        }
+        BigDecimal quantity = new BigDecimal(m.group("q"));
+        BigDecimal rate = new BigDecimal(m.group("r"));
+        BigDecimal amount = quantity.multiply(rate).stripTrailingZeros();
+        // Never round money: anything finer than a paisa goes to the user through the model
+        if (amount.signum() <= 0 || amount.scale() > 2
+                || amount.compareTo(new BigDecimal("999999999999.99")) > 0) {
+            return Optional.empty();
+        }
+        Parsed parsed = new Parsed("ENTRY", sold ? "SALE" : "PURCHASE", prepared.party(),
+                new BigDecimal(amount.toPlainString()), mode(m.group("m")), null, null);
+        return Optional.of(new Calculated(parsed, quantity.toPlainString() + " " + unit + " × ₹"
+                + rate.toPlainString() + " = ₹" + amount.toPlainString()));
+    }
+
     static Optional<Parsed> parse(String sentence, List<String> partyNames) {
+        Prepared prepared = prepare(sentence, partyNames);
+        Optional<Parsed> entry = entry(prepared.text(), prepared.party());
+        return entry.isPresent() ? entry : question(prepared.text(), prepared.party());
+    }
+
+    private static Prepared prepare(String sentence, List<String> partyNames) {
         String text = " " + sentence.toLowerCase()
                 .replaceAll("(?<=\\d),(?=\\d)", "")
                 .replaceAll("[?!,]|\\.(?!\\d)|₹", " ")
@@ -64,9 +120,14 @@ final class RuleParser {
                 .findFirst().orElse(null);
         String s = (party == null ? text
                 : text.replace(" " + party.toLowerCase() + " ", " " + PARTY + " ")).strip();
+        return new Prepared(s, party);
+    }
 
-        Optional<Parsed> entry = entry(s, party);
-        return entry.isPresent() ? entry : question(s, party);
+    private static String mode(String word) {
+        if (word == null) {
+            return null;
+        }
+        return word.startsWith("udh") ? "CREDIT" : word.toUpperCase();
     }
 
     private static Optional<Parsed> entry(String s, String party) {
@@ -79,10 +140,7 @@ final class RuleParser {
             if (amount.isEmpty()) {
                 continue;
             }
-            String mode = m.group("m");
-            if (mode != null) {
-                mode = mode.startsWith("udh") ? "CREDIT" : mode.toUpperCase();
-            }
+            String mode = mode(m.group("m"));
             boolean payment = rule.type().startsWith("PAYMENT");
             if (payment && "CREDIT".equals(mode)) {
                 return Optional.empty();

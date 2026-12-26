@@ -98,6 +98,24 @@ class AuthService {
         return account.get().user();
     }
 
+    @Transactional
+    void changePassword(UUID userId, String current, String next) {
+        checkLength(current);
+        checkLength(next);
+        String hash = jdbc.sql("select password_hash from app_user where id = :id")
+                .param("id", userId)
+                .query(String.class)
+                .single();
+        if (!passwords.matches(current, hash)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Current password is wrong");
+        }
+        jdbc.sql("update app_user set password_hash = :hash where id = :id")
+                .param("hash", passwords.encode(next))
+                .param("id", userId)
+                .update();
+        LOG.info("Password changed for {}", userId);
+    }
+
     /** No invite code configured means nobody can register. */
     private void checkInvite(String code) {
         if (inviteCode.isBlank() || !MessageDigest.isEqual(

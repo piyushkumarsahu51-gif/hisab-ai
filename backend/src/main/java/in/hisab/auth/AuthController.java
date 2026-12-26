@@ -39,6 +39,10 @@ class AuthController {
                     @NotBlank @Size(max = 100) String inviteCode) {
     }
 
+    record ChangePassword(@NotBlank @Size(max = 72) String currentPassword,
+                          @NotBlank @Size(min = 8, max = 72) String newPassword) {
+    }
+
     record Me(String name, String businessName) {
         static Me of(AuthUser user) {
             return new Me(user.name(), user.businessName());
@@ -71,6 +75,18 @@ class AuthController {
         limiter.check("login-ip:" + request.getRemoteAddr(), 30, window);
         limiter.check("login-phone:" + body.phone(), 10, window);
         return signIn(service.login(body.phone(), body.password()), request, response);
+    }
+
+    @PostMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(@AuthenticationPrincipal AuthUser user,
+                        @Valid @RequestBody ChangePassword body, HttpServletRequest request) {
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in");
+        }
+        limiter.check("password:" + user.userId(), 5, Duration.ofMinutes(15));
+        service.changePassword(user.userId(), body.currentPassword(), body.newPassword());
+        request.changeSessionId();
     }
 
     @PostMapping("/logout")

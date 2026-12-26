@@ -43,9 +43,16 @@ class AssistantService {
 
     Proposal propose(String text, UUID lastPartyId) {
         Parsed p;
+        String calculation = null;
         try {
             // Simple sentences never reach the model, so they are fast and work without it
-            p = RuleParser.parse(text, parties.list().stream().map(PartyView::name).toList())
+            List<String> names = parties.list().stream().map(PartyView::name).toList();
+            var calculated = RuleParser.calculated(text, names);
+            if (calculated.isPresent()) {
+                calculation = calculated.get().calculation();
+            }
+            p = calculated.map(RuleParser.Calculated::parsed)
+                    .or(() -> RuleParser.parse(text, names))
                     .orElseGet(() -> {
                         LOG.info("Asking the AI model");
                         long start = System.currentTimeMillis();
@@ -67,7 +74,9 @@ class AssistantService {
         }
 
         BigDecimal amount = p.amount();
-        if (amount != null) {
+        if (calculation != null) {
+            warnings.add(calculation + ". Please check.");
+        } else if (amount != null) {
             var checked = NumberWords.amount(text);
             if (checked.isEmpty()) {
                 warnings.add("Please check the amount.");

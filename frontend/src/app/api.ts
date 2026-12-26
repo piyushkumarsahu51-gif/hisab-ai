@@ -30,6 +30,10 @@ export class Api {
   register(details: Registration) { return this.http.post<User>('/api/auth/register', details); }
   logout() { return this.http.post<void>('/api/auth/logout', null); }
 
+  changePassword(currentPassword: string, newPassword: string) {
+    return this.http.post<void>('/api/auth/password', { currentPassword, newPassword });
+  }
+
   parse(text: string, lastPartyId: string | null) {
     return this.http.post<Proposal>('/api/assistant/parse', { text, lastPartyId });
   }

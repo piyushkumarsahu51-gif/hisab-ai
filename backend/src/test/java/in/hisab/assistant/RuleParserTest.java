@@ -38,6 +38,31 @@ class RuleParserTest {
         }
     }
 
+    @Test
+    void multipliesQuantityByRate() {
+        calculated("biscuits k 2000 packets aae hai ek packet 5 rs ka hai", "PURCHASE", "10000");
+        calculated("Vinay ko 1000 bricks diye hai ek bricks 3.5 rs ka hota hai", "SALE", "3500");
+        calculated("Sahu Traders se 50 kg chawal aaya ek kg 40 rs ka", "PURCHASE", "2000");
+    }
+
+    @Test
+    void doesNotMultiplyWhenUnsure() {
+        for (String text : List.of(
+                "2000 packets nahi aaye ek packet 5 rs ka hai",
+                "10 dozen kele aaye ek piece 5 rs ka hai",
+                "Mohan ko 1000 bricks diye ek brick 3 rs ka",
+                "2000 packets aaye ek packet 5 rs ka hai 100 wapas kiye",
+                "3 packet aaye ek packet 0.333 rs ka")) {
+            assertThat(RuleParser.calculated(text, PARTIES)).as(text).isEmpty();
+        }
+    }
+
+    private void calculated(String text, String type, String amount) {
+        Parsed p = RuleParser.calculated(text, PARTIES).orElseThrow().parsed();
+        assertThat(p.entryType()).isEqualTo(type);
+        assertThat(p.amount()).isEqualByComparingTo(amount);
+    }
+
     private void entry(String text, String type, String amount, String mode) {
         Parsed p = RuleParser.parse(text, PARTIES).orElseThrow();
         assertThat(p.entryType()).isEqualTo(type);

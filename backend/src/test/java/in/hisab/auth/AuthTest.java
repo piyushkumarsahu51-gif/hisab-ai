@@ -72,6 +72,23 @@ class AuthTest extends IntegrationTest {
                 .andExpect(content().json("[]"));
     }
 
+    @Test
+    void passwordCanBeChanged() throws Exception {
+        MockHttpSession session = signUp("9000000006");
+        mvc.perform(post("/api/auth/password").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"wrong-one-1\",\"newPassword\":\"another-pass-2\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/auth/password").session(session).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"long-enough-1\",\"newPassword\":\"another-pass-2\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/auth/login").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"9000000006\",\"password\":\"another-pass-2\"}"))
+                .andExpect(status().isOk());
+    }
+
     private MockHttpSession signUp(String phone) throws Exception {
         return (MockHttpSession) mvc.perform(post("/api/auth/register").with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

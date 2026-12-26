@@ -2,10 +2,11 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { Api, Balance, Entry, Party, User } from './api';
 import { ENTRY_TYPES } from './entry-types';
 import { Login } from './login';
+import { Password } from './password';
 
 type Errors = Partial<Record<'amount' | 'mode' | 'partyId' | 'newParty' | 'date', string>>;
 
-@Component({ selector: 'app-root', imports: [Login], templateUrl: './app.html', styleUrl: './app.css' })
+@Component({ selector: 'app-root', imports: [Login, Password], templateUrl: './app.html', styleUrl: './app.css' })
 export class App {
   private api = inject(Api);
   readonly types = ENTRY_TYPES;
@@ -17,6 +18,7 @@ export class App {
 
   /** undefined while we are still asking the server */
   user = signal<User | null | undefined>(undefined);
+  changingPassword = signal(false);
   parties = signal<Party[]>([]);
   entries = signal<Entry[]>([]);
   balances = signal<Balance[]>([]);

@@ -6,7 +6,10 @@
 <header>
   <div class="wrap">
     <h1>Hisab AI <span lang="hi">हिसाब</span></h1>
-    <button type="button" class="signout" (click)="logout()">Sign out, {{ user()?.name }}</button>
+    <div class="account">
+      <button type="button" class="signout" (click)="changingPassword.set(true)">Password</button>
+      <button type="button" class="signout" (click)="logout()">Sign out, {{ user()?.name }}</button>
+    </div>
     <dl>
       <div><dt>Lene hain</dt><dd>{{ rupees(toGet()) }}</dd></div>
       <div><dt>Dene hain</dt><dd>{{ rupees(toGive()) }}</dd></div>
@@ -14,7 +17,10 @@
   </div>
 </header>
 
-<main class="wrap" [attr.data-tab]="tab()">
+@if (changingPassword()) {
+<app-password (closed)="changingPassword.set(false)" />
+}
+<main class="wrap" [attr.data-tab]="tab()" [hidden]="changingPassword()">
   <section class="panel assistant" aria-label="Ask Hisab">
     <div class="chat" role="log">
       @for (m of chat(); track $index) {
