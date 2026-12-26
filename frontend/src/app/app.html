@@ -3,6 +3,13 @@
 
   <section>
     <h2>New entry</h2>
+    <div class="row">
+      <input placeholder="Sahu Traders se 10000 ka maal aaya" aria-label="Type a sentence" maxlength="300"
+             [value]="sentence()" (input)="sentence.set($any($event.target).value)" (keyup.enter)="ask()">
+      <button type="button" [disabled]="thinking()" (click)="ask()">Fill</button>
+    </div>
+    @if (thinking()) { <p>Samajh raha hoon…</p> }
+    @for (w of warnings(); track w) { <p><strong>⚠ {{ w }}</strong></p> }
     <select aria-label="Entry type" (change)="changeType($any($event.target).value)">
       @for (t of types; track t.code) {
         <option [value]="t.code" [selected]="t.code === typeCode()">{{ t.label }}</option>
@@ -36,6 +43,9 @@
 
     <input placeholder="Note (optional)" aria-label="Note" maxlength="500"
            [value]="note()" (input)="edit('note', $any($event.target).value)">
+
+    <input type="date" aria-label="Date (blank means today)"
+           [value]="date()" (input)="edit('date', $any($event.target).value)">
 
     <button type="button" class="primary" [disabled]="saving()" (click)="save()">Save entry</button>
     <p role="status">{{ message() }}</p>
