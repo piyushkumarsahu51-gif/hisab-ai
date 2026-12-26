@@ -1,6 +1,12 @@
+@if (offline()) {
+  <p class="banner" role="alert">Cannot reach the server. Check that it is running. <button type="button" (click)="user() ? load() : start()">Try again</button></p>
+}
+
+@if (user()) {
 <header>
   <div class="wrap">
     <h1>Hisab AI <span lang="hi">हिसाब</span></h1>
+    <button type="button" class="signout" (click)="logout()">Sign out, {{ user()?.name }}</button>
     <dl>
       <div><dt>Lene hain</dt><dd>{{ rupees(toGet()) }}</dd></div>
       <div><dt>Dene hain</dt><dd>{{ rupees(toGive()) }}</dd></div>
@@ -51,8 +57,10 @@
 
       <label>Amount (₹)
         <input class="amount" inputmode="decimal" placeholder="0"
+               [class.invalid]="errors().amount" [attr.aria-invalid]="!!errors().amount"
                [value]="amount()" (input)="edit('amount', $any($event.target).value)">
       </label>
+      @if (errors().amount; as error) { <p class="error">{{ error }}</p> }
 
       @if (type().modes.length) {
         <div class="modes" role="group" aria-label="How was it paid?">
@@ -63,8 +71,10 @@
         </div>
       }
 
+      @if (errors().mode; as error) { <p class="error">{{ error }}</p> }
+
       <label>Party
-        <select (change)="edit('partyId', $any($event.target).value)">
+        <select [class.invalid]="errors().partyId" (change)="edit('partyId', $any($event.target).value)">
           <option value="" [selected]="!partyId()">No party</option>
           @for (p of parties(); track p.id) {
             <option [value]="p.id" [selected]="p.id === partyId()">{{ p.name }}</option>
@@ -72,23 +82,29 @@
         </select>
       </label>
 
+      @if (errors().partyId; as error) { <p class="error">{{ error }}</p> }
+
       <div class="row">
-        <input placeholder="New party name" aria-label="New party name"
-               [value]="newParty()" (input)="newParty.set($any($event.target).value)">
+        <input placeholder="New party name" aria-label="New party name" [class.invalid]="errors().newParty"
+               [value]="newParty()" (input)="newParty.set($any($event.target).value); errors.set({})">
         <button type="button" (click)="addParty()">Add party</button>
       </div>
 
+      @if (errors().newParty; as error) { <p class="error">{{ error }}</p> }
+
       <div class="row">
         <label>Date
-          <input type="date" [value]="date()" (input)="edit('date', $any($event.target).value)">
+          <input type="date" [max]="today" [class.invalid]="errors().date" [value]="date()" (input)="edit('date', $any($event.target).value)">
         </label>
         <label>Note
           <input placeholder="Optional" maxlength="500" [value]="note()" (input)="edit('note', $any($event.target).value)">
         </label>
       </div>
 
+      @if (errors().date; as error) { <p class="error">{{ error }}</p> }
+
       <div class="actions">
-        <p class="status" role="status">{{ message() }}</p>
+        <p class="status" role="status" [class.bad]="failed()">{{ message() }}</p>
         <button type="button" class="primary save" [disabled]="saving()" (click)="save()">Save entry</button>
       </div>
     </section>
@@ -122,3 +138,6 @@
     </section>
   </div>
 </main>
+} @else if (user() === null) {
+<app-login (done)="signedIn($event)" />
+}

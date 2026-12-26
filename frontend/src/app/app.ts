@@ -1,8 +1,11 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { Api, Balance, Entry, Party } from './api';
+import { Api, Balance, Entry, Party, User } from './api';
 import { ENTRY_TYPES } from './entry-types';
+import { Login } from './login';
 
-@Component({ selector: 'app-root', templateUrl: './app.html', styleUrl: './app.css' })
+type Errors = Partial<Record<'amount' | 'mode' | 'partyId' | 'newParty' | 'date', string>>;
+
+@Component({ selector: 'app-root', imports: [Login], templateUrl: './app.html', styleUrl: './app.css' })
 export class App {
   private api = inject(Api);
   readonly types = ENTRY_TYPES;
@@ -12,6 +15,8 @@ export class App {
     'Is mahine kitni sale hui?',
   ];
 
+  /** undefined while we are still asking the server */
+  user = signal<User | null | undefined>(undefined);
   parties = signal<Party[]>([]);
   entries = signal<Entry[]>([]);
   balances = signal<Balance[]>([]);
@@ -24,6 +29,10 @@ export class App {
   newParty = signal('');
   message = signal('');
   saving = signal(false);
+  errors = signal<Errors>({});
+  failed = signal(false);
+  offline = signal(false);
+  readonly today = new Date().toLocaleDateString('en-CA');
   tab = signal<'chat' | 'add' | 'balances' | 'entries'>('chat');
   toGet = computed(() => this.balances().reduce((sum, b) => sum + Math.max(b.balance, 0), 0));
   toGive = computed(() => this.balances().reduce((sum, b) => sum + Math.max(-b.balance, 0), 0));
@@ -38,10 +47,33 @@ export class App {
   // Same key when retrying the same entry, so it is never saved twice
   private key = crypto.randomUUID();
 
-  constructor() { this.load(); }
+  constructor() { this.start(); }
+
+  start() {
+    this.offline.set(false);
+    this.api.me().subscribe({
+      next: user => this.signedIn(user),
+      error: e => {
+        if (e.status === 401) this.user.set(null);
+        else this.offline.set(true);
+      },
+    });
+  }
+
+  signedIn(user: User) {
+    this.user.set(user);
+    this.load();
+  }
+
+  logout() {
+    // Reloading clears everything that belonged to this user from the screen
+    this.api.logout().subscribe({ next: () => location.reload(), error: () => location.reload() });
+  }
 
   load() {
-    const failed = () => this.message.set('Cannot reach the server.');
+    // 401 means the session ended: go back to the sign-in screen
+    const failed = (e: { status: number }) => e.status === 401 ? location.reload() : this.offline.set(true);
+    this.offline.set(false);
     this.api.parties().subscribe({ next: v => this.parties.set(v), error: failed });
     this.api.entries().subscribe({ next: v => this.entries.set(v), error: failed });
     this.api.balances().subscribe({ next: v => this.balances.set(v), error: failed });
@@ -50,6 +82,7 @@ export class App {
   /** Any change to the form makes it a new entry. */
   edit(field: 'mode' | 'partyId' | 'amount' | 'note' | 'date', value: string) {
     this[field].set(value);
+    if (field !== 'note') this.errors.update(e => ({ ...e, [field]: undefined }));
     this.key = crypto.randomUUID();
   }
 
@@ -75,6 +108,8 @@ export class App {
     this.sentence.set('');
     this.message.set('');
     this.warnings.set([]);
+    this.errors.set({});
+    this.message.set('');
     this.api.parse(text, this.lastPartyId).subscribe({
       next: p => {
         this.thinking.set(false);
@@ -98,46 +133,83 @@ export class App {
         this.edit('note', text);
         this.warnings.set(p.warnings);
         this.say('Entry form mein details check karke Save entry dabaiye.');
-        this.message.set('Check the details, then press Save entry.');
+        this.ok('Check the details, then press Save entry.');
       },
-      error: () => {
+      error: e => {
+        if (e.status === 401) return location.reload();
         this.thinking.set(false);
         this.say('AI abhi available nahi hai. Aap form khud bhar sakte hain.');
       },
     });
   }
 
+  private ok(text: string) {
+    this.failed.set(false);
+    this.message.set(text);
+  }
+
+  private fail(text: string) {
+    this.failed.set(true);
+    this.message.set(text);
+  }
+
+  /** Says what went wrong in words the user can act on. */
+  private reason(status: number) {
+    return status === 0 || status >= 500 ? 'Server is not responding. Check that it is running, then try again.'
+      : 'The server rejected these details. Check them and try again.';
+  }
+
   addParty() {
     const name = this.newParty().trim();
-    if (!name) return;
+    if (!name) {
+      this.errors.update(e => ({ ...e, newParty: 'Type a party name first.' }));
+      return;
+    }
     this.api.addParty(name).subscribe({
       next: party => {
         this.newParty.set('');
         this.edit('partyId', party.id);
+        this.errors.update(e => ({ ...e, newParty: undefined }));
+        this.ok(`${party.name} added.`);
         this.load();
       },
-      error: e => this.message.set(e.status === 409 ? 'This party already exists.' : 'Party not saved.'),
+      error: e => this.errors.update(x => ({
+        ...x, newParty: e.status === 409 ? 'This party already exists. Choose it from the list.' : this.reason(e.status),
+      })),
     });
   }
 
-  save() {
+  /** Checks every field, so the user sees all problems at once. */
+  private validate(): boolean {
     const type = this.type();
-    const problem =
-      !/^\d{1,12}(\.\d{1,2})?$/.test(this.amount()) || Number(this.amount()) <= 0 ? 'Enter a valid amount.'
-      : type.modes.length && !this.mode() ? 'Choose how it was paid.'
-      : (type.needsParty || this.mode() === 'CREDIT') && !this.partyId() ? 'Choose a party.'
-      : this.newParty().trim() && !this.partyId() ? 'Press Add, or clear the new party name.'
-      : '';
-    if (problem) {
-      this.message.set(problem);
+    const amount = this.amount().trim();
+    const errors: Errors = {};
+    if (!amount) errors.amount = 'Enter the amount.';
+    else if (!/^\d{1,12}(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
+      errors.amount = 'Use numbers only, above 0, with up to 2 decimals.';
+    }
+    if (type.modes.length && !this.mode()) errors.mode = 'Choose how it was paid.';
+    if ((type.needsParty || this.mode() === 'CREDIT') && !this.partyId()) {
+      errors.partyId = this.mode() === 'CREDIT' ? 'Udhaar needs a party.' : 'Choose a party.';
+    }
+    if (this.newParty().trim() && !this.partyId()) errors.newParty = 'Press Add party, or clear this name.';
+    if (this.date() > this.today) errors.date = 'Date cannot be in the future.';
+    this.errors.set(errors);
+    return Object.keys(errors).length === 0;
+  }
+
+  save() {
+    if (!this.validate()) {
+      this.fail('Entry not saved. Fix the fields marked in red.');
       return;
     }
+    const type = this.type();
     this.saving.set(true);
     this.api.addEntry({
       entryType: type.code,
       paymentMode: this.mode() || null,
       partyId: this.partyId() || null,
-      amount: this.amount(),
+      amount: this.amount().trim(),
       description: this.note().trim() || null,
       entryDate: this.date() || null,
     }, this.key).subscribe({
@@ -148,12 +220,13 @@ export class App {
         this.edit('date', '');
         this.sentence.set('');
         this.warnings.set([]);
-        this.message.set('Saved.');
+        this.ok('Entry saved.');
         this.load();
       },
-      error: () => {
+      error: e => {
+        if (e.status === 401) return location.reload();
         this.saving.set(false);
-        this.message.set('Not saved. Try again.');
+        this.fail('Entry not saved. ' + this.reason(e.status));
       },
     });
   }
@@ -162,7 +235,7 @@ export class App {
     if (!confirm(`Cancel this entry of ${this.rupees(entry.amount)}?`)) return;
     this.api.cancel(entry.id).subscribe({
       next: () => this.load(),
-      error: () => this.message.set('Could not cancel.'),
+      error: () => this.offline.set(true),
     });
   }
 

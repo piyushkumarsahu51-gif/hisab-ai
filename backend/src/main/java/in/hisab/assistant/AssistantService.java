@@ -48,9 +48,13 @@ class AssistantService {
             p = RuleParser.parse(text, parties.list().stream().map(PartyView::name).toList())
                     .orElseGet(() -> {
                         LOG.info("Asking the AI model");
-                        return ai.parse(text);
+                        long start = System.currentTimeMillis();
+                        Parsed answer = ai.parse(text);
+                        LOG.info("AI model answered in {} ms", System.currentTimeMillis() - start);
+                        return answer;
                     });
         } catch (RuntimeException e) {
+            LOG.error("Could not understand a sentence. Is Ollama running?", e);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI is not available", e);
         }
         List<String> warnings = new ArrayList<>();

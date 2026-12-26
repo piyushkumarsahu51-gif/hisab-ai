@@ -19,6 +19,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class LedgerService {
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
+    private static final org.slf4j.Logger LOG =
+            org.slf4j.LoggerFactory.getLogger(LedgerService.class);
+
     private final LedgerRepository ledger;
     private final PartyService parties;
     private final AuditService audit;
@@ -42,6 +45,7 @@ public class LedgerService {
                 business.id(), business.userId(), idempotencyKey, entry, date, null);
         if (id.isPresent()) {
             audit.ledgerEntryCreated(business.id(), id.get(), business.userId());
+            LOG.info("Saved {} entry {}", entry.entryType(), id.get());
             return ledger.byId(business.id(), id.get());
         }
 
@@ -88,6 +92,7 @@ public class LedgerService {
         find(entryId);
         if (ledger.voidActive(business.id(), entryId)) {
             audit.ledgerEntryVoided(business.id(), entryId, business.userId());
+            LOG.info("Cancelled entry {}", entryId);
         }
     }
 
@@ -159,6 +164,7 @@ public class LedgerService {
     }
 
     private static ResponseStatusException bad(String message) {
+        LOG.warn("Entry rejected: {}", message);
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

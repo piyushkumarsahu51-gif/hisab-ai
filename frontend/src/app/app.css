@@ -90,3 +90,10 @@ small { color: var(--muted); font-size: .83rem; overflow-wrap: anywhere; }
   main:not([data-tab="chat"]) .assistant { display: none; }
   .view { min-height: calc(100dvh - 190px); }
 }
+
+.signout { background: transparent; border: 1px solid currentColor; color: inherit; font-size: .8rem; padding: 4px 10px; }
+.invalid { border-color: var(--give); background: #fdf1f0; }
+.error { margin: -8px 0 0; color: var(--give); font-size: .85rem; font-weight: 600; }
+.status { color: var(--get); }
+.status.bad { color: var(--give); }
+.banner { margin: 0; padding: 10px 16px; background: #fbe9e7; color: var(--give); font-weight: 600; text-align: center; }

@@ -1,6 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
+export interface User { name: string; businessName: string; }
+export interface Registration {
+  phone: string; password: string; name: string; businessName: string; inviteCode: string;
+}
 export interface Party { id: string; name: string; }
 export interface Balance { partyId: string; name: string; balance: number; }
 export interface Entry {
@@ -20,6 +24,11 @@ export interface Proposal {
 @Injectable({ providedIn: 'root' })
 export class Api {
   private http = inject(HttpClient);
+
+  me() { return this.http.get<User>('/api/auth/me'); }
+  login(phone: string, password: string) { return this.http.post<User>('/api/auth/login', { phone, password }); }
+  register(details: Registration) { return this.http.post<User>('/api/auth/register', details); }
+  logout() { return this.http.post<void>('/api/auth/logout', null); }
 
   parse(text: string, lastPartyId: string | null) {
     return this.http.post<Proposal>('/api/assistant/parse', { text, lastPartyId });
