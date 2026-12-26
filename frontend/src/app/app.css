@@ -1,0 +1,8 @@
+main { max-width: 480px; margin: 0 auto; padding: 12px; font-family: system-ui, sans-serif; }
+section { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+input, select, button { font: inherit; font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid #999; }
+.primary { background: #0b6b50; color: #fff; border: 0; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; }
+.item { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid #ddd; }
+.item > span:last-child { text-align: right; }

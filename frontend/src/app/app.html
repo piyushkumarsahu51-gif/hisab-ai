@@ -1,0 +1,72 @@
+<main>
+  <h1>Hisab AI</h1>
+
+  <section>
+    <h2>New entry</h2>
+    <select aria-label="Entry type" (change)="changeType($any($event.target).value)">
+      @for (t of types; track t.code) {
+        <option [value]="t.code" [selected]="t.code === typeCode()">{{ t.label }}</option>
+      }
+    </select>
+
+    <input inputmode="decimal" placeholder="Amount (₹)" aria-label="Amount"
+           [value]="amount()" (input)="edit('amount', $any($event.target).value)">
+
+    @if (type().modes.length) {
+      <select aria-label="Payment mode" (change)="edit('mode', $any($event.target).value)">
+        <option value="" [selected]="!mode()">How was it paid?</option>
+        @for (m of type().modes; track m) {
+          <option [value]="m" [selected]="m === mode()">{{ modeLabel(m) }}</option>
+        }
+      </select>
+    }
+
+    <select aria-label="Party" (change)="edit('partyId', $any($event.target).value)">
+      <option value="" [selected]="!partyId()">No party</option>
+      @for (p of parties(); track p.id) {
+        <option [value]="p.id" [selected]="p.id === partyId()">{{ p.name }}</option>
+      }
+    </select>
+
+    <div class="row">
+      <input placeholder="New party name" aria-label="New party name"
+             [value]="newParty()" (input)="newParty.set($any($event.target).value)">
+      <button type="button" (click)="addParty()">Add</button>
+    </div>
+
+    <input placeholder="Note (optional)" aria-label="Note" maxlength="500"
+           [value]="note()" (input)="edit('note', $any($event.target).value)">
+
+    <button type="button" class="primary" [disabled]="saving()" (click)="save()">Save entry</button>
+    <p role="status">{{ message() }}</p>
+  </section>
+
+  <section>
+    <h2>Balances</h2>
+    @for (b of balances(); track b.partyId) {
+      <div class="item">
+        <span>{{ b.name }}</span>
+        <strong>
+          {{ b.balance > 0 ? 'You will get' : b.balance < 0 ? 'You owe' : 'Settled' }}
+          {{ b.balance ? rupees(b.balance) : '' }}
+        </strong>
+      </div>
+    } @empty { <p>No balances yet.</p> }
+  </section>
+
+  <section>
+    <h2>Recent entries</h2>
+    @for (e of entries(); track e.id) {
+      <div class="item">
+        <span>
+          {{ typeLabel(e.entryType) }} {{ partyName(e.partyId) }}<br>
+          <small>{{ e.entryDate }} {{ e.paymentMode ? modeLabel(e.paymentMode) : '' }} {{ e.description }}</small>
+        </span>
+        <span>
+          <strong>{{ rupees(e.amount) }}</strong>
+          <button type="button" (click)="cancel(e)">Cancel</button>
+        </span>
+      </div>
+    } @empty { <p>No entries yet.</p> }
+  </section>
+</main>
