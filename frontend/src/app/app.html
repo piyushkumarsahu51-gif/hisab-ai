@@ -8,7 +8,7 @@
     <h1>Hisab AI <span lang="hi">हिसाब</span></h1>
     <div class="account">
       <button type="button" class="signout" (click)="changingPassword.set(true)">Password</button>
-      <button type="button" class="signout" (click)="logout()">Sign out, {{ user()?.name }}</button>
+      <button type="button" class="signout" (click)="logout()">Sign out</button>
     </div>
     <dl>
       <div><dt>Lene hain</dt><dd>{{ rupees(toGet()) }}</dd></div>
@@ -36,7 +36,16 @@
       }
       @if (thinking()) { <p class="bubble">Samajh raha hoon…</p> }
     </div>
+    @if (voiceError()) { <p class="voice-error" role="alert">{{ voiceError() }}</p> }
     <div class="composer">
+      @if (canListen) {
+        <button type="button" class="lang" [disabled]="listening()" aria-label="Voice language"
+                (click)="voiceLang.set(voiceLang() === 'hi-IN' ? 'en-IN' : 'hi-IN')">{{ voiceLang() === 'hi-IN' ? 'हिं' : 'EN' }}</button>
+        <button type="button" class="mic" [class.on]="listening()" [attr.aria-pressed]="listening()"
+                [attr.aria-label]="listening() ? 'Stop listening' : 'Speak'" (click)="listen()">
+          @if (listening()) { ■ } @else { 🎤 }
+        </button>
+      }
       <input placeholder="Yahan likhiye…" aria-label="Type a sentence" maxlength="300"
              [value]="sentence()" (input)="sentence.set($any($event.target).value)" (keyup.enter)="ask()">
       <button type="button" class="primary" [disabled]="thinking() || !sentence().trim()" (click)="ask()">Send</button>

@@ -94,6 +94,9 @@ small { color: var(--muted); font-size: .83rem; overflow-wrap: anywhere; }
 .signout { background: transparent; border: 1px solid currentColor; color: inherit; font-size: .8rem; padding: 4px 10px; }
 .account { display: flex; gap: 8px; }
 main[hidden] { display: none; }
+.composer .lang, .composer .mic { flex: 0 0 auto; padding: 9px 10px; }
+.composer .mic.on { background: var(--give); border-color: var(--give); color: #fff; }
+.voice-error { margin: 0; padding: 0 12px; color: var(--give); font-size: .85rem; font-weight: 600; }
 .invalid { border-color: var(--give); background: #fdf1f0; }
 .error { margin: -8px 0 0; color: var(--give); font-size: .85rem; font-weight: 600; }
 .status { color: var(--get); }

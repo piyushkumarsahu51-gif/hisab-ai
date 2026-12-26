@@ -19,6 +19,13 @@ export class App {
   /** undefined while we are still asking the server */
   user = signal<User | null | undefined>(undefined);
   changingPassword = signal(false);
+  // Speech recognition is built into the browser; not every browser has it
+  private readonly Speech = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+  readonly canListen = !!this.Speech;
+  listening = signal(false);
+  voiceLang = signal<'hi-IN' | 'en-IN'>('hi-IN');
+  voiceError = signal('');
+  private recognition: any;
   parties = signal<Party[]>([]);
   entries = signal<Entry[]>([]);
   balances = signal<Balance[]>([]);
@@ -101,10 +108,65 @@ export class App {
 
   private lastPartyId: string | null = null;
 
+  /** Puts the spoken words in the box. The user checks them and presses Send. */
+  listen() {
+    if (this.listening()) {
+      this.listening.set(false);
+      this.recognition.stop();
+      return;
+    }
+    this.voiceError.set('');
+    this.sentence.set('');
+    this.listening.set(true);
+    this.hear();
+  }
+
+  /**
+   * The browser ends recognition after a short pause, so we start it again
+   * until the user presses stop. Words heard earlier are kept.
+   */
+  private hear() {
+    const before = this.sentence();
+    const recognition = this.recognition = new this.Speech();
+    recognition.lang = this.voiceLang();
+    recognition.interimResults = true;
+    recognition.onresult = (e: any) => {
+      if (recognition !== this.recognition) return;
+      const heard = Array.from(e.results, (r: any) => r[0].transcript).join('');
+      const text = `${before} ${heard}`.trim();
+      // The server accepts 300 characters
+      this.sentence.set(text.slice(0, 300));
+      if (text.length >= 300 && this.listening()) this.listen();
+    };
+    recognition.onerror = (e: any) => {
+      // Silence is not a problem: onend starts listening again
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      this.listening.set(false);
+      this.voiceError.set(
+        e.error === 'not-allowed' ? 'Allow the microphone for this site, then try again.'
+        : e.error === 'network' ? 'Voice needs an internet connection.'
+        : 'Voice did not work here. Please type instead.');
+    };
+    recognition.onend = () => {
+      // Never leave the microphone on behind a hidden screen
+      if (document.hidden) this.listening.set(false);
+      if (recognition === this.recognition && this.listening()) this.hear();
+    };
+    recognition.start();
+  }
+
+  private stopListening() {
+    if (!this.listening()) return;
+    this.listening.set(false);
+    this.recognition.abort();
+  }
+
   /** Fills the form from a sentence. The user still has to press Save. */
   ask() {
     const text = this.sentence().trim();
     if (!text || this.thinking()) return;
+    this.stopListening();
+    this.voiceError.set('');
     this.thinking.set(true);
     this.say(text, true);
     this.sentence.set('');
