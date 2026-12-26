@@ -38,7 +38,7 @@ public class LedgerService {
         LocalDate date = entry.entryDate() != null ? entry.entryDate() : LocalDate.now(INDIA);
 
         Optional<UUID> id = ledger.insert(
-                business.id(), business.userId(), idempotencyKey, entry, date);
+                business.id(), business.userId(), idempotencyKey, entry, date, null);
         if (id.isPresent()) {
             audit.ledgerEntryCreated(business.id(), id.get(), business.userId());
             return ledger.byId(business.id(), id.get());
@@ -50,6 +50,54 @@ public class LedgerService {
                     "This key was already used for a different entry");
         }
         return saved;
+    }
+
+    /** Voids the old entry and adds a replacement, all or nothing. */
+    @Transactional
+    public EntryView correct(UUID entryId, UUID idempotencyKey, NewEntry change) {
+        validate(change);
+        EntryView old = find(entryId);
+        // A correction without a date keeps the original date
+        NewEntry entry = new NewEntry(change.entryType(), change.paymentMode(),
+                change.partyId(), change.amount(),
+                change.entryDate() != null ? change.entryDate() : old.entryDate(),
+                change.description());
+
+        if (!ledger.voidActive(business.id(), entryId)) {
+            if (ledger.isReplacement(business.id(), idempotencyKey, entryId)) {
+                EntryView saved = ledger.byKey(business.id(), idempotencyKey);
+                if (sameAs(saved, entry)) {
+                    return saved;
+                }
+            }
+            throw conflict("This entry was already changed");
+        }
+        audit.ledgerEntryVoided(business.id(), entryId, business.userId());
+
+        UUID newId = ledger.insert(business.id(), business.userId(), idempotencyKey,
+                        entry, entry.entryDate(), entryId)
+                .orElseThrow(() -> conflict("This key was already used"));
+        audit.ledgerEntryCreated(business.id(), newId, business.userId());
+        return ledger.byId(business.id(), newId);
+    }
+
+    /** Cancels an entry without deleting it. Safe to repeat. */
+    @Transactional
+    public void cancel(UUID entryId) {
+        find(entryId);
+        if (ledger.voidActive(business.id(), entryId)) {
+            audit.ledgerEntryVoided(business.id(), entryId, business.userId());
+        }
+    }
+
+    private EntryView find(UUID entryId) {
+        return ledger.find(business.id(), entryId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Entry not found"));
+    }
+
+    private static ResponseStatusException conflict(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }
 
     @Transactional(readOnly = true)

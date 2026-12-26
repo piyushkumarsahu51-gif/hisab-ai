@@ -33,12 +33,13 @@ class LedgerRepository {
     }
 
     /** Empty when this idempotency key was already used. */
-    Optional<UUID> insert(UUID businessId, UUID userId, UUID key, NewEntry e, LocalDate date) {
+    Optional<UUID> insert(UUID businessId, UUID userId, UUID key, NewEntry e, LocalDate date,
+                          UUID replacesId) {
         return jdbc.sql("""
                 insert into ledger_entry (business_id, party_id, entry_type, payment_mode,
-                    amount, entry_date, description, idempotency_key, created_by)
+                    amount, entry_date, description, idempotency_key, created_by, replaces_id)
                 values (:businessId, :partyId, :entryType, :paymentMode,
-                    :amount, :entryDate, :description, :key, :userId)
+                    :amount, :entryDate, :description, :key, :userId, :replacesId)
                 on conflict (business_id, idempotency_key) do nothing
                 returning id
                 """)
@@ -51,8 +52,38 @@ class LedgerRepository {
                 .param("description", e.description(), Types.VARCHAR)
                 .param("key", key)
                 .param("userId", userId)
+                .param("replacesId", replacesId, Types.OTHER)
                 .query((rs, n) -> rs.getObject("id", UUID.class))
                 .optional();
+    }
+
+    Optional<EntryView> find(UUID businessId, UUID id) {
+        return jdbc.sql("select " + COLUMNS
+                        + " from ledger_entry where business_id = :businessId and id = :id")
+                .param("businessId", businessId)
+                .param("id", id)
+                .query((rs, n) -> map(rs))
+                .optional();
+    }
+
+    /** False if the entry was already voided. */
+    boolean voidActive(UUID businessId, UUID id) {
+        return jdbc.sql("update ledger_entry set status = 'VOIDED'"
+                        + " where business_id = :businessId and id = :id and status = 'ACTIVE'")
+                .param("businessId", businessId)
+                .param("id", id)
+                .update() == 1;
+    }
+
+    /** True if this key already created the replacement for this entry. */
+    boolean isReplacement(UUID businessId, UUID key, UUID oldId) {
+        return jdbc.sql("select count(*) from ledger_entry where business_id = :businessId"
+                        + " and idempotency_key = :key and replaces_id = :oldId")
+                .param("businessId", businessId)
+                .param("key", key)
+                .param("oldId", oldId)
+                .query(Long.class)
+                .single() == 1;
     }
 
     EntryView byId(UUID businessId, UUID id) {
