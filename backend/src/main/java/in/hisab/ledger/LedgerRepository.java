@@ -1,5 +1,6 @@
 package in.hisab.ledger;
 
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
@@ -129,6 +130,35 @@ class LedgerRepository {
                 .query((rs, n) -> new BalanceView(rs.getObject("id", UUID.class),
                         rs.getString("name"), rs.getBigDecimal("balance")))
                 .list();
+    }
+
+    BigDecimal total(UUID businessId, String type, UUID partyId, LocalDate from, LocalDate to) {
+        return jdbc.sql("""
+                select coalesce(sum(amount), 0) from ledger_entry
+                where business_id = :businessId and status = 'ACTIVE' and entry_type = :type
+                  and (cast(:partyId as uuid) is null or party_id = :partyId)
+                  and entry_date between :from and :to
+                """)
+                .param("businessId", businessId)
+                .param("type", type)
+                .param("partyId", partyId, Types.OTHER)
+                .param("from", from)
+                .param("to", to)
+                .query(BigDecimal.class)
+                .single();
+    }
+
+    Optional<EntryView> last(UUID businessId, String type, UUID partyId) {
+        return jdbc.sql("select " + COLUMNS + " from ledger_entry"
+                        + " where business_id = :businessId and status = 'ACTIVE'"
+                        + " and (cast(:type as text) is null or entry_type = :type)"
+                        + " and (cast(:partyId as uuid) is null or party_id = :partyId)"
+                        + " order by entry_date desc, created_at desc limit 1")
+                .param("businessId", businessId)
+                .param("type", type, Types.VARCHAR)
+                .param("partyId", partyId, Types.OTHER)
+                .query((rs, n) -> map(rs))
+                .optional();
     }
 
     private static EntryView map(ResultSet rs) throws SQLException {

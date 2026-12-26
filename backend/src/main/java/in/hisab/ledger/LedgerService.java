@@ -3,6 +3,7 @@ package in.hisab.ledger;
 import in.hisab.audit.AuditService;
 import in.hisab.business.CurrentBusiness;
 import in.hisab.party.PartyService;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -108,6 +109,17 @@ public class LedgerService {
     @Transactional(readOnly = true)
     public List<BalanceView> balances() {
         return ledger.balances(business.id());
+    }
+
+    @Transactional(readOnly = true)
+    public BigDecimal total(String type, UUID partyId, LocalDate from, LocalDate to) {
+        return ledger.total(business.id(), type, partyId, from, to);
+    }
+
+    /** Latest active entry; a null type or party means any. */
+    @Transactional(readOnly = true)
+    public Optional<EntryView> last(String type, UUID partyId) {
+        return ledger.last(business.id(), type, partyId);
     }
 
     private void validate(NewEntry e) {

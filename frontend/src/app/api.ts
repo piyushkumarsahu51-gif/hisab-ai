@@ -14,7 +14,7 @@ export interface NewEntry {
 
 export interface Proposal {
   intent: string; entryType: string | null; partyId: string | null; newPartyName: string | null;
-  amount: number | null; paymentMode: string | null; entryDate: string; warnings: string[];
+  amount: number | null; paymentMode: string | null; entryDate: string; warnings: string[]; answer: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

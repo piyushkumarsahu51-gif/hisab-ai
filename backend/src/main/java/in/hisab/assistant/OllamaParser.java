@@ -24,8 +24,12 @@ class OllamaParser implements AiParser {
               "party":{"type":["string","null"]},
               "amount":{"type":["number","null"]},
               "paymentMode":{"type":["string","null"],
-                "enum":["CASH","UPI","BANK","CREDIT",null]}},
-             "required":["intent","entryType","party","amount","paymentMode"]}
+                "enum":["CASH","UPI","BANK","CREDIT",null]},
+              "queryType":{"type":["string","null"],"enum":["BALANCE","TOTAL","LAST",null]},
+              "period":{"type":["string","null"],"enum":["TODAY","YESTERDAY","THIS_WEEK",
+                "LAST_WEEK","THIS_MONTH","LAST_MONTH","OTHER",null]}},
+             "required":["intent","entryType","party","amount","paymentMode",
+               "queryType","period"]}
             """;
 
     record Message(String content) {

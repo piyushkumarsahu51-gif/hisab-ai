@@ -22,7 +22,10 @@ class AssistantService {
     private final AiParser ai;
     private final PartyService parties;
 
-    AssistantService(AiParser ai, PartyService parties) {
+    private final QuestionAnswerer answerer;
+
+    AssistantService(AiParser ai, PartyService parties, QuestionAnswerer answerer) {
+        this.answerer = answerer;
         this.ai = ai;
         this.parties = parties;
     }
@@ -35,6 +38,10 @@ class AssistantService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI is not available", e);
         }
         List<String> warnings = new ArrayList<>();
+        if ("QUESTION".equals(p.intent())) {
+            return new Proposal(p.intent(), null, null, null, null, null, null,
+                    warnings, answerer.answer(p));
+        }
 
         BigDecimal amount = p.amount();
         if (amount != null) {
@@ -80,6 +87,6 @@ class AssistantService {
             }
         }
         return new Proposal(p.intent(), p.entryType(), partyId, newName,
-                amount, p.paymentMode(), date, warnings);
+                amount, p.paymentMode(), date, warnings, null);
     }
 }

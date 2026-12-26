@@ -7,3 +7,7 @@ paymentMode: CREDIT means udhaar. Use null unless the sentence says how it was p
 Number words: sawa do = 2.25, dedh = 1.5, dhai = 2.5, paune do = 1.75, paune teen = 2.75,
 sade teen = 3.5. hazaar = 1000, lakh = 100000.
 Use null for anything not said. Never guess.
+For a QUESTION also set queryType: BALANCE (how much is pending or baaki), TOTAL (how much
+sale, purchase or kharcha), LAST (when was the latest one). For ENTRY set queryType to null.
+period: TODAY, YESTERDAY, THIS_WEEK, LAST_WEEK, THIS_MONTH, LAST_MONTH, or null if no time
+is mentioned. Use OTHER for any other date or month.

@@ -59,8 +59,12 @@ export class App {
     this.api.parse(text).subscribe({
       next: p => {
         this.thinking.set(false);
+        if (p.answer) {
+          this.message.set(p.answer);
+          return;
+        }
         if (p.intent !== 'ENTRY' || !this.types.some(t => t.code === p.entryType)) {
-          this.message.set('I can only record entries for now.');
+          this.message.set('I did not understand that. Try another way.');
           return;
         }
         this.changeType(p.entryType!);
