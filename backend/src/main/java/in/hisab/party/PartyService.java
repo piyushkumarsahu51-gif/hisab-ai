@@ -2,6 +2,7 @@ package in.hisab.party;
 
 import in.hisab.business.CurrentBusiness;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,5 +31,11 @@ public class PartyService {
     public List<PartyView> list() {
         return parties.findByBusinessIdOrderByName(business.id())
                 .stream().map(PartyView::of).toList();
+    }
+
+    /** True only if the party belongs to the current business. */
+    @Transactional(readOnly = true)
+    public boolean exists(UUID partyId) {
+        return parties.existsByBusinessIdAndId(business.id(), partyId);
     }
 }

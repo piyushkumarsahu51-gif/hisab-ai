@@ -9,4 +9,6 @@ interface PartyRepository extends JpaRepository<Party, UUID> {
     List<Party> findByBusinessIdOrderByName(UUID businessId);
 
     boolean existsByBusinessIdAndNameIgnoreCase(UUID businessId, String name);
+
+    boolean existsByBusinessIdAndId(UUID businessId, UUID id);
 }
