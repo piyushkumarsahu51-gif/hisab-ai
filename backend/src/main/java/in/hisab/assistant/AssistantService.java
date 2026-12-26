@@ -19,6 +19,17 @@ class AssistantService {
             "(?i)\\b(tarikh|tareekh|pichhle|pichle|hafte|mahine|january|february|march|april|"
             + "june|july|august|september|october|november|december)\\b");
 
+    private static final Pattern DETAILS = Pattern.compile(
+            "(?i)\\b(details?|hisab|hisaab|statement)\\b");
+
+    private static final Pattern EVERYTHING = Pattern.compile(
+            "(?i)\\b(sab|sabhi|sara|saara|sari|saari|all)\\b");
+    private static final Pattern SAME_PARTY = Pattern.compile(
+            "(?i)\\b(uska|uski|uske|unka|unki|unke|iska|iski|iske|inka|inki|inke)\\b");
+
+    private static final org.slf4j.Logger LOG =
+            org.slf4j.LoggerFactory.getLogger(AssistantService.class);
+
     private final AiParser ai;
     private final PartyService parties;
 
@@ -30,17 +41,25 @@ class AssistantService {
         this.parties = parties;
     }
 
-    Proposal propose(String text) {
+    Proposal propose(String text, UUID lastPartyId) {
         Parsed p;
         try {
-            p = ai.parse(text);
+            // Simple sentences never reach the model, so they are fast and work without it
+            p = RuleParser.parse(text, parties.list().stream().map(PartyView::name).toList())
+                    .orElseGet(() -> {
+                        LOG.info("Asking the AI model");
+                        return ai.parse(text);
+                    });
         } catch (RuntimeException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI is not available", e);
         }
         List<String> warnings = new ArrayList<>();
-        if ("QUESTION".equals(p.intent())) {
-            return new Proposal(p.intent(), null, null, null, null, null, null,
-                    warnings, answerer.answer(p));
+        boolean wantsDetails = p.amount() == null && DETAILS.matcher(text).find();
+        if (wantsDetails || "QUESTION".equals(p.intent())) {
+            // "sab details" means every record, unless it says "uski" and so on
+            boolean everyone = wantsDetails && EVERYTHING.matcher(text).find()
+                    && !SAME_PARTY.matcher(text).find();
+            return answer(p, wantsDetails, everyone ? null : lastPartyId, warnings);
         }
 
         BigDecimal amount = p.amount();
@@ -70,7 +89,7 @@ class AssistantService {
         UUID partyId = null;
         String newName = null;
         if (p.party() != null && !p.party().isBlank()) {
-            String name = p.party().strip();
+            String name = QuestionAnswerer.cleanName(p.party());
             List<PartyView> all = parties.list();
             var exact = all.stream().filter(x -> x.name().equalsIgnoreCase(name)).findFirst();
             var close = all.stream().filter(x -> x.name().toLowerCase().contains(name.toLowerCase())
@@ -88,5 +107,30 @@ class AssistantService {
         }
         return new Proposal(p.intent(), p.entryType(), partyId, newName,
                 amount, p.paymentMode(), date, warnings, null);
+    }
+
+    private Proposal answer(Parsed p, boolean wantsDetails, UUID lastPartyId,
+                            List<String> warnings) {
+        String type = wantsDetails ? "DETAILS" : p.queryType();
+        String name = p.party() == null || p.party().isBlank()
+                ? null : QuestionAnswerer.cleanName(p.party());
+        // A follow-up such as "sab details dedo" means the party we were just discussing
+        boolean followUp = "DETAILS".equals(type)
+                || ("TOTAL".equals(type) && p.entryType() == null);
+        if (name == null && followUp && lastPartyId != null) {
+            name = parties.list().stream().filter(x -> x.id().equals(lastPartyId))
+                    .map(PartyView::name).findFirst().orElse(null);
+        }
+        String reply = answerer.answer(new Parsed("QUESTION", p.entryType(), name,
+                null, null, type, p.period()));
+
+        UUID partyId = null;
+        if (name != null) {
+            String wanted = name.toLowerCase();
+            var matches = parties.list().stream()
+                    .filter(x -> x.name().toLowerCase().contains(wanted)).toList();
+            partyId = matches.size() == 1 ? matches.get(0).id() : null;
+        }
+        return new Proposal("QUESTION", null, partyId, null, null, null, null, warnings, reply);
     }
 }

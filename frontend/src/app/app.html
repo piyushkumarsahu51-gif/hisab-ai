@@ -1,82 +1,124 @@
-<main>
-  <h1>Hisab AI</h1>
+<header>
+  <div class="wrap">
+    <h1>Hisab AI <span lang="hi">हिसाब</span></h1>
+    <dl>
+      <div><dt>Lene hain</dt><dd>{{ rupees(toGet()) }}</dd></div>
+      <div><dt>Dene hain</dt><dd>{{ rupees(toGive()) }}</dd></div>
+    </dl>
+  </div>
+</header>
 
-  <section>
-    <h2>New entry</h2>
-    <div class="row">
-      <input placeholder="Sahu Traders se 10000 ka maal aaya" aria-label="Type a sentence" maxlength="300"
+<main class="wrap" [attr.data-tab]="tab()">
+  <section class="panel assistant" aria-label="Ask Hisab">
+    <div class="chat" role="log">
+      @for (m of chat(); track $index) {
+        <p class="bubble" [class.mine]="m.mine">{{ m.text }}</p>
+      } @empty {
+        <div class="welcome">
+          <h2>Boliye, kya likhna hai?</h2>
+          <p>Entry likhiye ya apne hisab ke baare mein poochiye.</p>
+          @for (s of examples; track s) {
+            <button type="button" class="chip" (click)="sentence.set(s)">{{ s }}</button>
+          }
+        </div>
+      }
+      @if (thinking()) { <p class="bubble">Samajh raha hoon…</p> }
+    </div>
+    <div class="composer">
+      <input placeholder="Yahan likhiye…" aria-label="Type a sentence" maxlength="300"
              [value]="sentence()" (input)="sentence.set($any($event.target).value)" (keyup.enter)="ask()">
-      <button type="button" [disabled]="thinking()" (click)="ask()">Fill</button>
+      <button type="button" class="primary" [disabled]="thinking() || !sentence().trim()" (click)="ask()">Send</button>
     </div>
-    @if (thinking()) { <p>Samajh raha hoon…</p> }
-    @for (w of warnings(); track w) { <p><strong>⚠ {{ w }}</strong></p> }
-    <select aria-label="Entry type" (change)="changeType($any($event.target).value)">
-      @for (t of types; track t.code) {
-        <option [value]="t.code" [selected]="t.code === typeCode()">{{ t.label }}</option>
+  </section>
+
+  <div class="panel book">
+    <nav aria-label="Sections">
+      <button type="button" class="chat-tab" [class.on]="tab() === 'chat'" (click)="tab.set('chat')">Chat</button>
+      <button type="button" class="add-tab" [class.on]="tab() === 'add' || tab() === 'chat'" (click)="tab.set('add')">New entry</button>
+      <button type="button" [class.on]="tab() === 'balances'" (click)="tab.set('balances')">Parties</button>
+      <button type="button" [class.on]="tab() === 'entries'" (click)="tab.set('entries')">Entries</button>
+    </nav>
+
+    <section class="view add" aria-label="New entry">
+      @for (w of warnings(); track w) { <p class="warning">{{ w }}</p> }
+      <label>Type
+        <select (change)="changeType($any($event.target).value)">
+          @for (t of types; track t.code) {
+            <option [value]="t.code" [selected]="t.code === typeCode()">{{ t.label }}</option>
+          }
+        </select>
+      </label>
+
+      <label>Amount (₹)
+        <input class="amount" inputmode="decimal" placeholder="0"
+               [value]="amount()" (input)="edit('amount', $any($event.target).value)">
+      </label>
+
+      @if (type().modes.length) {
+        <div class="modes" role="group" aria-label="How was it paid?">
+          @for (m of type().modes; track m) {
+            <button type="button" [class.on]="m === mode()" [attr.aria-pressed]="m === mode()"
+                    (click)="edit('mode', m)">{{ m === 'CASH' ? 'Cash' : m === 'BANK' ? 'Bank' : modeLabel(m) }}</button>
+          }
+        </div>
       }
-    </select>
 
-    <input inputmode="decimal" placeholder="Amount (₹)" aria-label="Amount"
-           [value]="amount()" (input)="edit('amount', $any($event.target).value)">
+      <label>Party
+        <select (change)="edit('partyId', $any($event.target).value)">
+          <option value="" [selected]="!partyId()">No party</option>
+          @for (p of parties(); track p.id) {
+            <option [value]="p.id" [selected]="p.id === partyId()">{{ p.name }}</option>
+          }
+        </select>
+      </label>
 
-    @if (type().modes.length) {
-      <select aria-label="Payment mode" (change)="edit('mode', $any($event.target).value)">
-        <option value="" [selected]="!mode()">How was it paid?</option>
-        @for (m of type().modes; track m) {
-          <option [value]="m" [selected]="m === mode()">{{ modeLabel(m) }}</option>
-        }
-      </select>
-    }
-
-    <select aria-label="Party" (change)="edit('partyId', $any($event.target).value)">
-      <option value="" [selected]="!partyId()">No party</option>
-      @for (p of parties(); track p.id) {
-        <option [value]="p.id" [selected]="p.id === partyId()">{{ p.name }}</option>
-      }
-    </select>
-
-    <div class="row">
-      <input placeholder="New party name" aria-label="New party name"
-             [value]="newParty()" (input)="newParty.set($any($event.target).value)">
-      <button type="button" (click)="addParty()">Add</button>
-    </div>
-
-    <input placeholder="Note (optional)" aria-label="Note" maxlength="500"
-           [value]="note()" (input)="edit('note', $any($event.target).value)">
-
-    <input type="date" aria-label="Date (blank means today)"
-           [value]="date()" (input)="edit('date', $any($event.target).value)">
-
-    <button type="button" class="primary" [disabled]="saving()" (click)="save()">Save entry</button>
-    <p role="status">{{ message() }}</p>
-  </section>
-
-  <section>
-    <h2>Balances</h2>
-    @for (b of balances(); track b.partyId) {
-      <div class="item">
-        <span>{{ b.name }}</span>
-        <strong>
-          {{ b.balance > 0 ? 'You will get' : b.balance < 0 ? 'You owe' : 'Settled' }}
-          {{ b.balance ? rupees(b.balance) : '' }}
-        </strong>
+      <div class="row">
+        <input placeholder="New party name" aria-label="New party name"
+               [value]="newParty()" (input)="newParty.set($any($event.target).value)">
+        <button type="button" (click)="addParty()">Add party</button>
       </div>
-    } @empty { <p>No balances yet.</p> }
-  </section>
 
-  <section>
-    <h2>Recent entries</h2>
-    @for (e of entries(); track e.id) {
-      <div class="item">
-        <span>
-          {{ typeLabel(e.entryType) }} {{ partyName(e.partyId) }}<br>
-          <small>{{ e.entryDate }} {{ e.paymentMode ? modeLabel(e.paymentMode) : '' }} {{ e.description }}</small>
-        </span>
-        <span>
-          <strong>{{ rupees(e.amount) }}</strong>
-          <button type="button" (click)="cancel(e)">Cancel</button>
-        </span>
+      <div class="row">
+        <label>Date
+          <input type="date" [value]="date()" (input)="edit('date', $any($event.target).value)">
+        </label>
+        <label>Note
+          <input placeholder="Optional" maxlength="500" [value]="note()" (input)="edit('note', $any($event.target).value)">
+        </label>
       </div>
-    } @empty { <p>No entries yet.</p> }
-  </section>
+
+      <div class="actions">
+        <p class="status" role="status">{{ message() }}</p>
+        <button type="button" class="primary save" [disabled]="saving()" (click)="save()">Save entry</button>
+      </div>
+    </section>
+
+    <section class="view balances" aria-label="Parties">
+      @for (b of balances(); track b.partyId) {
+        <div class="item">
+          <span class="name">{{ b.name }}</span>
+          <span class="figure" [class.get]="b.balance > 0" [class.give]="b.balance < 0">
+            <strong>{{ b.balance ? rupees(b.balance) : 'Settled' }}</strong>
+            <small>{{ b.balance > 0 ? 'lene hain' : b.balance < 0 ? 'dene hain' : '' }}</small>
+          </span>
+        </div>
+      } @empty { <p class="empty">Udhaar entry save karte hi party ka baaki yahan dikhega.</p> }
+    </section>
+
+    <section class="view entries" aria-label="Entries">
+      @for (e of entries(); track e.id) {
+        <div class="item">
+          <span>
+            <span class="name">{{ partyName(e.partyId) || typeLabel(e.entryType) }}</span>
+            <small>{{ partyName(e.partyId) ? typeLabel(e.entryType) + ', ' : '' }}{{ day(e.entryDate) }}{{ e.paymentMode ? ', ' + modeLabel(e.paymentMode) : '' }}</small>
+            @if (e.description) { <small class="note">{{ e.description }}</small> }
+          </span>
+          <span class="figure">
+            <strong>{{ rupees(e.amount) }}</strong>
+            <button type="button" class="link" (click)="cancel(e)">Cancel entry</button>
+          </span>
+        </div>
+      } @empty { <p class="empty">Pehli entry chat mein likhiye.</p> }
+    </section>
+  </div>
 </main>

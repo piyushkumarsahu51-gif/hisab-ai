@@ -21,7 +21,9 @@ export interface Proposal {
 export class Api {
   private http = inject(HttpClient);
 
-  parse(text: string) { return this.http.post<Proposal>('/api/assistant/parse', { text }); }
+  parse(text: string, lastPartyId: string | null) {
+    return this.http.post<Proposal>('/api/assistant/parse', { text, lastPartyId });
+  }
   parties() { return this.http.get<Party[]>('/api/parties'); }
   addParty(name: string) { return this.http.post<Party>('/api/parties', { name }); }
   entries() { return this.http.get<Entry[]>('/api/entries'); }

@@ -1,1 +1,8 @@
-/* You can add global styles to this file, and also import other style files */
+/* Colours from a shop's bahi-khata: red cloth cover, blue-black ink */
+:root {
+  --cover: #8f2622; --cover-dark: #731d1a; --ink: #1c2541; --muted: #5d657c;
+  --page: #eef0f4; --paper: #fff; --line: #dde1e9; --get: #176c48; --give: #a92f28; --mark: #e8b23c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, "Nirmala UI", sans-serif; line-height: 1.45; }

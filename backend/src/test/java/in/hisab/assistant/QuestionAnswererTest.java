@@ -29,6 +29,12 @@ class QuestionAnswererTest extends IntegrationTest {
                 .contains("₹1,75,000.00");
         assertThat(answerer.answer(question("LAST", "SALE", name)))
                 .contains("₹1,75,000.00");
+        assertThat(answerer.answer(question("DETAILS", null, name)))
+                .contains("₹1,75,000.00", "(udhaar)", "lene hain");
+        assertThat(answerer.answer(question("TOTAL", null, name)))
+                .contains("ki entries");
+        assertThat(answerer.answer(question("BALANCE", null, "r " + name)))
+                .contains("lene hain");
         assertThat(answerer.answer(question("BALANCE", null, "Nobody " + UUID.randomUUID())))
                 .contains("nahi mili");
     }

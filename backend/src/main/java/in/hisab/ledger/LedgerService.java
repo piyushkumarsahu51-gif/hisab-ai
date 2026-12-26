@@ -122,6 +122,11 @@ public class LedgerService {
         return ledger.last(business.id(), type, partyId);
     }
 
+    @Transactional(readOnly = true)
+    public List<EntryView> history(UUID partyId) {
+        return ledger.history(business.id(), partyId);
+    }
+
     private void validate(NewEntry e) {
         EntryTypeRule rule = ledger.rule(e.entryType())
                 .orElseThrow(() -> bad("Unknown entry type"));

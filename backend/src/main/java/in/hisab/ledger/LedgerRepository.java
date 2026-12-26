@@ -161,6 +161,18 @@ class LedgerRepository {
                 .optional();
     }
 
+    /** Newest first; a null party means every party. */
+    List<EntryView> history(UUID businessId, UUID partyId) {
+        return jdbc.sql("select " + COLUMNS + " from ledger_entry"
+                        + " where business_id = :businessId and status = 'ACTIVE'"
+                        + " and (cast(:partyId as uuid) is null or party_id = :partyId)"
+                        + " order by entry_date desc, created_at desc limit 20")
+                .param("businessId", businessId)
+                .param("partyId", partyId, Types.OTHER)
+                .query((rs, n) -> map(rs))
+                .list();
+    }
+
     private static EntryView map(ResultSet rs) throws SQLException {
         return new EntryView(rs.getObject("id", UUID.class), rs.getString("entry_type"),
                 rs.getString("payment_mode"), rs.getObject("party_id", UUID.class),

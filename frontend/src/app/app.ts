@@ -6,6 +6,11 @@ import { ENTRY_TYPES } from './entry-types';
 export class App {
   private api = inject(Api);
   readonly types = ENTRY_TYPES;
+  readonly examples = [
+    'Sahu Traders se 10000 ka maal udhaar aaya',
+    'Sahu Traders ka kitna baaki hai?',
+    'Is mahine kitni sale hui?',
+  ];
 
   parties = signal<Party[]>([]);
   entries = signal<Entry[]>([]);
@@ -19,9 +24,13 @@ export class App {
   newParty = signal('');
   message = signal('');
   saving = signal(false);
+  tab = signal<'chat' | 'add' | 'balances' | 'entries'>('chat');
+  toGet = computed(() => this.balances().reduce((sum, b) => sum + Math.max(b.balance, 0), 0));
+  toGive = computed(() => this.balances().reduce((sum, b) => sum + Math.max(-b.balance, 0), 0));
   date = signal('');
   sentence = signal('');
   thinking = signal(false);
+  chat = signal<{ mine: boolean; text: string }[]>([]);
   warnings = signal<string[]>([]);
 
   type = computed(() => this.types.find(t => t.code === this.typeCode())!);
@@ -49,25 +58,37 @@ export class App {
     this.edit('mode', '');
   }
 
+  private say(text: string, mine = false) {
+    this.chat.update(list => [...list, { mine, text }]);
+    // Keep the newest message in view
+    setTimeout(() => document.querySelector('.chat')?.scrollTo({ top: 1e6 }));
+  }
+
+  private lastPartyId: string | null = null;
+
   /** Fills the form from a sentence. The user still has to press Save. */
   ask() {
     const text = this.sentence().trim();
     if (!text || this.thinking()) return;
     this.thinking.set(true);
+    this.say(text, true);
+    this.sentence.set('');
     this.message.set('');
     this.warnings.set([]);
-    this.api.parse(text).subscribe({
+    this.api.parse(text, this.lastPartyId).subscribe({
       next: p => {
         this.thinking.set(false);
+        this.lastPartyId = p.partyId ?? this.lastPartyId;
         if (p.answer) {
-          this.message.set(p.answer);
+          this.say(p.answer);
           return;
         }
         if (p.intent !== 'ENTRY' || !this.types.some(t => t.code === p.entryType)) {
-          this.message.set('I did not understand that. Try another way.');
+          this.say('Samajh nahi aaya. Dusre tareeke se likhiye.');
           return;
         }
         this.changeType(p.entryType!);
+        this.tab.set('add');
         const modes: string[] = this.type().modes;
         this.edit('mode', p.paymentMode && modes.includes(p.paymentMode) ? p.paymentMode : '');
         this.edit('partyId', p.partyId ?? '');
@@ -76,11 +97,12 @@ export class App {
         this.edit('date', p.entryDate);
         this.edit('note', text);
         this.warnings.set(p.warnings);
+        this.say('Entry form mein details check karke Save entry dabaiye.');
         this.message.set('Check the details, then press Save entry.');
       },
       error: () => {
         this.thinking.set(false);
-        this.message.set('AI is not available. You can fill the form yourself.');
+        this.say('AI abhi available nahi hai. Aap form khud bhar sakte hain.');
       },
     });
   }
@@ -144,6 +166,9 @@ export class App {
     });
   }
 
+  day(iso: string) {
+    return new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
   typeLabel(code: string) { return this.types.find(t => t.code === code)?.label ?? code; }
   partyName(id: string | null) { return this.parties().find(p => p.id === id)?.name ?? ''; }
   modeLabel(mode: string) { return mode === 'CREDIT' ? 'Udhaar' : mode; }

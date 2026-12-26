@@ -25,7 +25,7 @@ class OllamaParser implements AiParser {
               "amount":{"type":["number","null"]},
               "paymentMode":{"type":["string","null"],
                 "enum":["CASH","UPI","BANK","CREDIT",null]},
-              "queryType":{"type":["string","null"],"enum":["BALANCE","TOTAL","LAST",null]},
+              "queryType":{"type":["string","null"],"enum":["BALANCE","TOTAL","LAST","DETAILS",null]},
               "period":{"type":["string","null"],"enum":["TODAY","YESTERDAY","THIS_WEEK",
                 "LAST_WEEK","THIS_MONTH","LAST_MONTH","OTHER",null]}},
              "required":["intent","entryType","party","amount","paymentMode",

@@ -11,3 +11,4 @@ For a QUESTION also set queryType: BALANCE (how much is pending or baaki), TOTAL
 sale, purchase or kharcha), LAST (when was the latest one). For ENTRY set queryType to null.
 period: TODAY, YESTERDAY, THIS_WEEK, LAST_WEEK, THIS_MONTH, LAST_MONTH, or null if no time
 is mentioned. Use OTHER for any other date or month.
+queryType DETAILS: the user wants all entries or full details, or asks what was given or taken.
