@@ -4,7 +4,7 @@ COPY pom.xml .
 COPY src src
 RUN mvn -q -B -DskipTests package
 
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 RUN useradd --system --no-create-home hisab
 WORKDIR /app
 COPY --from=build /src/target/*.jar app.jar
